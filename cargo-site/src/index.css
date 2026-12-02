@@ -934,7 +934,13 @@
       color: var(--red);
       letter-spacing: 0.05em;
       text-align: left;
+      /* Umbrüche und Leerzeilen aus dem Admin bleiben stehen. Lange Wörter
+         ohne Leerzeichen (Links) brechen notfalls mitten im Wort. */
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
     }
+    .desc-modal-text strong { font-weight: 700; }
+    .desc-modal-text em { font-style: italic; }
 
     @media (min-width: 768px) {
       .desc-modal {
@@ -2210,8 +2216,19 @@
     }
     .np-close:hover { background: var(--red); color: #000; }
 
+    /* Trefferfläche: Früher begann sie genau an der 2 px dünnen Linie —
+       darüber war nichts zu greifen. Jetzt liegt der Abstand zur Zeile
+       darüber als Innenabstand IN der Fläche, plus 8 px, die in die
+       Titelzeile hineinragen, und unten 12 px über die Zeitzeile hinaus.
+       Zusammen gut 50 px Höhe — mehr als Apples Mindestmass von 44 pt.
+       Die negativen Ränder gleichen das aus, die Optik bleibt gleich. */
     .np-progress {
-      margin-top: clamp(12px, 1.6vh, 18px);
+      position: relative;
+      z-index: 1;
+      margin-top: -8px;
+      padding-top: calc(clamp(12px, 1.6vh, 18px) + 8px);
+      margin-bottom: -12px;
+      padding-bottom: 12px;
       cursor: pointer;
       /* Verhindert, dass das Handy beim Ziehen am Regler die Seite scrollt
          oder den Text markiert. */
@@ -2264,7 +2281,18 @@
       justify-content: space-between;
       gap: 16px;
       margin-top: 20px;
-      margin-bottom: 4px;
+      margin-bottom: 0;
+    }
+    /* Abstand Knopfreihe → erste Trackzeile = Abstand letzte Trackzeile →
+       Songanzahl, und zwar so, wie man ihn sieht: Unter der Liste stehen
+       20 px Rand plus der Leerraum über der Schrift. Bei Courier New
+       (Ascent 0,833, Descent 0,300, Versalhöhe 0,571) und Zeilenhöhe 1,9
+       sind das 0,383 em halber Zeilenabstand + 0,262 em bis zur Oberkante
+       der Grossbuchstaben = 0,65 em. Die Schriftgrösse
+       ist dieselbe Formel wie bei .detail-meta-line — ändert sich die dort,
+       hier mitziehen. Gilt für MUSIC und LIBRARY (Re-Download-Reihe). */
+    .detail-actions + .tracklist {
+      margin-top: calc(20px + 0.65 * clamp(8.5px, 2.6vw, 11px));
     }
     .action-circle {
       width: 44px;

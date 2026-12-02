@@ -1,6 +1,7 @@
 // ─────────────────────────────────────────────────────────────
 // analytics.js — meldet Seitenaufrufe, Abspielen und Downloads an
-// /api/track. Wird im Admin-Dashboard ausgewertet.
+// /api/track. Wird im Admin-Dashboard ausgewertet. Dazu das Media-Panel
+// (Öffnen, Reiter, Stücke in der Lightbox) und das Description-Fenster.
 //
 // Alles läuft im Hintergrund: Keine Meldung hält die Seite auf, und
 // scheitert eine, merkt der Besucher nichts davon.
@@ -70,4 +71,25 @@ export function trackPlay(album, track, section) {
 export function trackDownload(album, track, redownload = false) {
   if (!album || !track) return;
   send({ t: 'download', a: album.id, at: album.title, n: track.id, tt: track.title, r: !!redownload });
+}
+
+// Media-Panel (Taschen-Knopf) geöffnet — section = Bereich, in dem man war.
+export function trackMediaOpen(section) {
+  send({ t: 'media_open', s: section });
+}
+
+// Reiter im Media-Panel: 'images' oder 'videos'.
+export function trackMediaTab(tab) {
+  send({ t: 'media_tab', s: tab });
+}
+
+// Ein Stück erscheint in der Lightbox. Gespeichert wird sein Name.
+export function trackMediaItem(tab, label) {
+  send({ t: 'media_item', s: tab, tt: label || undefined });
+}
+
+// Description-Fenster eines Releases geöffnet.
+export function trackDescOpen(album) {
+  if (!album) return;
+  send({ t: 'desc_open', a: album.id, at: album.title });
 }

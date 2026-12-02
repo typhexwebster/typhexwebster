@@ -11,6 +11,7 @@ import { ALBUMS, COVER_IMAGES, GALLERY, SITE, loadTrackEq } from './content.js';
 import * as eqData from './eqData.js';
 import * as downloads from './downloads.js';
 import * as analytics from './analytics.js';
+import { RichText } from './richText.jsx';
 import * as beatMotion from './beatMotion.js';
 import { siteText } from './siteTexts.js';
 import * as imageLoader from './imageLoader.js';
@@ -579,9 +580,23 @@ const Lightbox = ({ items, index, onIndex, onClose }) => {
 };
 
 // ─── MEDIA PANEL ────────────────────────────────────────────────────
-const MediaPanel = ({ open, onClose }) => {
+const MediaPanel = ({ open, onClose, section }) => {
   const [tab, setTab] = React.useState('images');
   const [lightboxIdx, setLightboxIdx] = React.useState(null);
+  // Statistik: Öffnen des Panels, der gezeigte Reiter (auch der, mit dem
+  // es aufgeht) und jedes Stück, das in der Lightbox erscheint — auch
+  // beim Durchwischen, aber je Lightbox-Öffnung jedes Stück nur einmal.
+  const seenRef = React.useRef(new Set());
+  React.useEffect(() => {
+    if (!open) return;
+    analytics.trackMediaOpen(section);
+    analytics.trackMediaTab(tab);
+  }, [open]); // eslint-disable-line
+  const switchTab = (t) => {
+    if (t === tab) return;
+    setTab(t);
+    if (open) analytics.trackMediaTab(t);
+  };
   // Inhalte kommen aus dem Admin. Früher ließen sich hier Platzhalter
   // anlegen — das hatte keinen Effekt und ist raus.
   const items = GALLERY;
@@ -594,6 +609,14 @@ const MediaPanel = ({ open, onClose }) => {
 
   const currentItems = items[tab];
   const imgItems = currentItems.filter((i) => i.src);
+
+  React.useEffect(() => {
+    if (lightboxIdx === null) { seenRef.current = new Set(); return; }
+    const it = imgItems[lightboxIdx];
+    if (!it || seenRef.current.has(it.id)) return;
+    seenRef.current.add(it.id);
+    analytics.trackMediaItem(tab, it.label);
+  }, [lightboxIdx]); // eslint-disable-line
 
   const openLightbox = (idx) => setLightboxIdx(idx);
   const closeLightbox = () => setLightboxIdx(null);
@@ -616,7 +639,7 @@ const MediaPanel = ({ open, onClose }) => {
 
             <div className="media-panel-tabs">
               {['images', 'videos'].map((t) =>
-          <button key={t} className={`media-tab ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>
+          <button key={t} className={`media-tab ${tab === t ? 'active' : ''}`} onClick={() => switchTab(t)}>
                   {t}
                 </button>
           )}
@@ -1377,6 +1400,7 @@ const AlbumDetail = ({ album, onBack, onPlay, currentTrack, isPlaying, playerOpe
     });
     setDescClosing(false);
     setDescOpen(true);
+    analytics.trackDescOpen(album);
   };
 
   const closeDesc = () => {
@@ -1732,7 +1756,7 @@ const AlbumDetail = ({ album, onBack, onPlay, currentTrack, isPlaying, playerOpe
               
                   <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></svg>
                 </button>
-                <div className="desc-modal-text">{album.description}</div>
+                <div className="desc-modal-text"><RichText text={album.description} /></div>
               </div>
             </div>,
         document.body
@@ -1940,7 +1964,7 @@ const timecode = (sec) => {
   return `00:${pad(m)}:${pad(s)}:${pad(f)}`;
 };
 
-const NowPlayingBar = ({ track, album, isPlaying, phase, minimized, tweaks, onToggle, onPrev, onNext, onClose, onExpand, progress, currentTime, duration, onSeekTo, onScrubStart, onScrubEnd, onOpenAlbum, onCollapse, canPrev = true }) => {
+const NowPlayingBar = ({ track, album, isPlaying, phase, minimized, tweaks, onToggle, onPrev, onNext, onClose, onExpand, progress, currentTime, duration, onSeekTo, onScrubStart, onScrubEnd, onOpenAlbum, onCollapse, canPrev = true, audioRef }) => {
   // Ziehen am Fortschrittsbalken. Während des Ziehens folgt die Anzeige
   // sofort dem Finger bzw. der Maus, die Musik springt aber erst beim
   // Loslassen — sonst stottert es bei jeder Bewegung.
@@ -1948,6 +1972,37 @@ const NowPlayingBar = ({ track, album, isPlaying, phase, minimized, tweaks, onTo
   // Regeln von React.
   const barRef = useRef(null);
   const [dragFrac, setDragFrac] = useState(null);
+
+  // ── Laufende Zeit, flüssig ──
+  // `timeupdate` des Audio-Elements kommt nur etwa 4× pro Sekunde. Das
+  // letzte Feld der Anzeige zählt aber 60 Teile pro Sekunde — es sprang
+  // also in Stufen von rund 15. Darum liest eine Bildschirmschleife die
+  // Zeit direkt vom <audio> (nur currentTime lesen, kein Web Audio) und
+  // schreibt sie ohne React in die Anzeige. Das <span> hat deshalb keine
+  // React-Kinder, sonst würde React beim nächsten Rendern den älteren Wert
+  // zurückschreiben und die Zahl kurz zurückspringen.
+  const curTimeElRef = useRef(null);
+  const liveRef = useRef({ drag: null, total: 0, cur: 0 });
+  useEffect(() => {
+    let raf = 0;
+    let last = '';
+    const tick = () => {
+      const el = curTimeElRef.current;
+      if (el) {
+        const L = liveRef.current;
+        const a = audioRef && audioRef.current;
+        let t;
+        if (L.drag !== null) t = L.total * L.drag;
+        else if (a && a.duration > 0 && !Number.isNaN(a.currentTime)) t = a.currentTime;
+        else t = L.cur;
+        const txt = timecode(Math.max(0, t || 0));
+        if (txt !== last) { el.textContent = txt; last = txt; }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [audioRef]);
 
   // ── Einklappen aufhalten, solange Titel oder Interpret ihre Runde
   //    fahren. Beide fahren je Öffnen genau eine Runde (once), danach
@@ -2062,6 +2117,7 @@ const NowPlayingBar = ({ track, album, isPlaying, phase, minimized, tweaks, onTo
   // Beim Ziehen zeigt der Balken die Zielposition, nicht die laufende.
   const shown = dragFrac !== null ? dragFrac : progress;
   const cur = dragFrac !== null ? total * dragFrac : (duration > 0 ? currentTime : total * progress);
+  liveRef.current = { drag: dragFrac, total, cur };
   return (
     <>
         <div
@@ -2134,7 +2190,7 @@ const NowPlayingBar = ({ track, album, isPlaying, phase, minimized, tweaks, onTo
                 <div className="np-bar-dot" style={{ left: `${shown * 100}%` }} />
               </div>
               <div className="np-times">
-                <span>{timecode(cur)}</span>
+                <span ref={curTimeElRef} />
                 <span>{timecode(total)}</span>
               </div>
             </div>
@@ -3206,7 +3262,7 @@ const App = () => {
           {screen === 'store' && <div className="main-page page page-locked"><StorePage /></div>}
           {screen === 'contact' && <div className="main-page page contact-page-wrap"><ContactPage /></div>}
 
-          <MediaPanel open={bagOpen} onClose={() => setBagOpen(false)} />
+          <MediaPanel open={bagOpen} onClose={() => setBagOpen(false)} section={screen === 'hub' ? 'menu' : screen} />
 
           <NowPlayingBar
         track={currentTrack}
@@ -3228,7 +3284,8 @@ const App = () => {
         onScrubStart={holdMinimize}
         onScrubEnd={restartMinimizeTimer}
         onOpenAlbum={handleOpenPlayingAlbum}
-        onCollapse={handleCollapsePlayer} />
+        onCollapse={handleCollapsePlayer}
+        audioRef={audioRef} />
 
           {/* Ganz normales <audio>: kein crossOrigin, kein Web Audio.
               Genau so darf iOS im Hintergrund weiterspielen. */}

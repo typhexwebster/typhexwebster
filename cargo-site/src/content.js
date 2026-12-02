@@ -41,7 +41,7 @@ export async function loadContent() {
     supabase.from('tracks')
       .select('id,album_id,track_no,title,artist,duration,audio_path')
       .order('track_no', { ascending: true }),
-    supabase.from('gallery_items').select('*').eq('published', true).order('sort_order', { ascending: true }),
+    supabase.from('gallery_items').select('*').eq('published', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
     supabase.from('site_content').select('*'),
     // Vom Admin angeordnete Entfernungen aus den Librarys. Fehlt die
     // Tabelle noch (Migration 04 nicht ausgeführt), läuft alles normal.

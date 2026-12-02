@@ -1,4 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
+// Das Stylesheet der Seite als Text — für die Description-Vorschau, die in
+// eigenen iframes läuft (siehe DescPreview).
+import siteCss from './index.css?inline';
+import { RichText } from './richText.jsx';
 import { supabase } from './supabaseClient.js';
 import { analyseAudio, formatDuration } from './eqBake.js';
 import { SITE_TEXTS } from './siteTexts.js';
@@ -71,6 +76,91 @@ function Field({ label, value, onChange, textarea, placeholder, type = 'text', h
         ? <textarea style={S.ta} value={value || ''} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
         : <input style={S.input} type={type} value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />}
       {hint && <div style={{ color: C.dim, fontSize: 10, marginTop: 3 }}>{hint}</div>}
+    </div>
+  );
+}
+
+// ── Description preview ──────────────────────────────────────────────
+// Zeigt das Description-Fenster der Seite live, während getippt wird —
+// in drei Gerätegrössen. Jede Vorschau ist ein eigenes iframe in der
+// echten Bildschirmbreite des Geräts, mit dem echten Stylesheet der
+// Seite. Dadurch greifen dieselben Media-Queries (ab 768 px mehr Rand und
+// 14 px Schrift) und dieselben 80vh Maximalhöhe wie auf dem Gerät. Das
+// iframe wird danach nur optisch verkleinert.
+// Masse = Bildschirm in CSS-Pixeln. Die Browserleisten nehmen in echt
+// etwas Höhe weg; bei sehr langen Texten scrollt das Fenster dort also
+// etwas früher als hier.
+const PREVIEW_DEVICES = [
+  { k: 'iphone', label: 'iPhone 17', w: 402, h: 874 },
+  { k: 'ipad', label: 'iPad Air 11″ (6th gen)', w: 820, h: 1180 },
+  { k: 'mac', label: 'MacBook Pro 14″', w: 1512, h: 982 },
+];
+const PREVIEW_H = 230; // Höhe jeder kleinen Vorschau im Admin, in px
+
+// Inhalt jedes Vorschau-iframes: das Stylesheet der Seite, sonst nichts.
+// Das Fenster selbst setzt React per Portal in den <body>. srcdoc statt
+// document.write, weil manche Browser ein leeres iframe nach dem Schreiben
+// noch einmal frisch laden und den Inhalt dabei wegwerfen.
+const PREVIEW_DOC = '<!doctype html><html><head><meta charset="utf-8"><style>' + siteCss + '</style>' +
+  '<style>html,body{margin:0;background:#000;overflow:hidden}' +
+  '.desc-modal,.desc-modal-overlay{animation:none!important}</style></head><body></body></html>';
+
+function DeviceFrame({ device, text, scale, onClick }) {
+  const [body, setBody] = useState(null);
+  return (
+    <div
+      onClick={onClick}
+      title={onClick ? 'Click to enlarge' : undefined}
+      style={{ width: device.w * scale, height: device.h * scale, overflow: 'hidden', border: `1px solid ${C.line}`, position: 'relative', cursor: onClick ? 'zoom-in' : 'default', flexShrink: 0 }}>
+      <iframe
+        srcDoc={PREVIEW_DOC}
+        onLoad={(e) => { try { setBody(e.currentTarget.contentDocument.body); } catch (err) {} }}
+        title={device.label}
+        tabIndex={-1}
+        style={{ width: device.w, height: device.h, border: 0, transform: `scale(${scale})`, transformOrigin: '0 0', display: 'block', pointerEvents: onClick ? 'none' : 'auto' }} />
+      {body && createPortal(
+        <div className="desc-modal-overlay">
+          <div className="desc-modal">
+            <button className="desc-modal-close" aria-label="Close description" tabIndex={-1}>
+              <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></svg>
+            </button>
+            <div className="desc-modal-text"><RichText text={text} /></div>
+          </div>
+        </div>,
+        body
+      )}
+    </div>
+  );
+}
+
+function DescPreview({ text }) {
+  const [big, setBig] = useState(null);
+  const bigScale = big
+    ? Math.min((window.innerWidth * 0.92) / big.w, (window.innerHeight * 0.86) / big.h, 1)
+    : 1;
+  return (
+    <div style={{ marginTop: 8 }}>
+      <div style={{ color: C.dim, fontSize: 10, marginBottom: 6 }}>
+        Line breaks and empty lines are kept. **bold** · *italic* — Live preview (click one to enlarge):
+      </div>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        {PREVIEW_DEVICES.map((d) => (
+          <div key={d.k}>
+            <DeviceFrame device={d} text={text} scale={PREVIEW_H / d.h} onClick={() => setBig(d)} />
+            <div style={{ color: C.dim, fontSize: 10, marginTop: 4 }}>{d.label} · {d.w}×{d.h}</div>
+          </div>
+        ))}
+      </div>
+      {big && (
+        <div
+          onClick={() => setBig(null)}
+          style={{ position: 'fixed', inset: 0, zIndex: 100, background: 'rgba(0,0,0,0.85)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'zoom-out' }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ cursor: 'default' }}>
+            <DeviceFrame device={big} text={text} scale={bigScale} />
+          </div>
+          <div style={{ color: C.dim, fontSize: 11 }}>{big.label} · {big.w}×{big.h} — click outside to close</div>
+        </div>
+      )}
     </div>
   );
 }
@@ -341,6 +431,7 @@ function AlbumEditor({ pw, album, tracks, analysedIds, libraryResets, onLibraryR
         placeholder="28 August 2026"
         hint="Grey line below the copyright. Free text — leave empty to hide it." />
       <Field label="Description" value={a.description} onChange={(v) => set('description', v)} textarea />
+      <DescPreview text={a.description || ''} />
 
       <div style={{ ...S.row, marginTop: 10 }}>
         <div style={{ fontSize: 12, color: a.cover_path ? '#5a5' : C.dim }}>
@@ -487,15 +578,27 @@ function AlbumsTab({ pw, data, reload, toast }) {
 }
 
 // ── Gallery tab ──────────────────────────────────────────────────────
-function GalleryTab({ pw, data, reload, toast }) {
+// Zwei getrennte Bereiche: PHOTOS und VIDEOS — wie die zwei Reiter im
+// Media-Panel der Seite. Reihenfolge hier = Reihenfolge auf der Seite.
+// Neue Uploads kommen OBEN hin: Sie bekommen eine sort_order unter der
+// kleinsten ihres Bereichs (darf negativ werden). Umsortieren per Griff ⣿
+// oder ▲▼ (Tablet); dabei wird der Bereich neu von 0 an durchnummeriert.
+function GallerySection({ pw, kind, title, items, reload, toast }) {
   const [busy, setBusy] = useState(false);
-  const add = async (kind, file) => {
+  const [order, setOrder] = useState(items);
+  const [dragId, setDragId] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const dirty = useRef(false);
+
+  useEffect(() => { if (!dirty.current) setOrder(items); }, [items]);
+
+  const add = async (file) => {
     if (!file) return;
     setBusy(true);
     try {
       const url = await uploadMedia(pw, file);
-      const sort = (data.gallery || []).length + 1;
-      await apiCall(pw, 'saveGallery', { row: { kind, label: file.name.replace(/\.[^.]+$/, ''), src_path: url, sort_order: sort, published: true } });
+      const min = items.reduce((m, g) => Math.min(m, Number(g.sort_order) || 0), 1);
+      await apiCall(pw, 'saveGallery', { row: { kind, label: file.name.replace(/\.[^.]+$/, ''), src_path: url, sort_order: min - 1, published: true } });
       toast('Added ✓'); reload();
     } catch (e) { toast('Error: ' + e.message); } finally { setBusy(false); }
   };
@@ -503,25 +606,82 @@ function GalleryTab({ pw, data, reload, toast }) {
     if (!confirm('Delete this item?')) return;
     try { await apiCall(pw, 'deleteGallery', { id }); reload(); } catch (e) { toast('Error: ' + e.message); }
   };
+
+  const persist = async (list) => {
+    setSaving(true);
+    try {
+      await apiCall(pw, 'reorderGallery', { order: list.map((g, i) => ({ id: g.id, sort_order: i })) });
+      dirty.current = false;
+      toast('Order saved ✓');
+      reload();
+    } catch (e) { toast('Error: ' + e.message); } finally { setSaving(false); }
+  };
+  const move = (from, to) => {
+    if (to < 0 || to >= order.length || from === to) return;
+    const list = order.slice();
+    const [it] = list.splice(from, 1);
+    list.splice(to, 0, it);
+    dirty.current = true;
+    setOrder(list);
+    persist(list);
+  };
+  const onDrop = (targetId) => {
+    if (!dragId || dragId === targetId) return setDragId(null);
+    const from = order.findIndex((x) => x.id === dragId);
+    const to = order.findIndex((x) => x.id === targetId);
+    setDragId(null);
+    move(from, to);
+  };
+
+  const arrow = { ...S.btnGhost, padding: '0 6px', lineHeight: 1.4 };
   return (
-    <div>
-      <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-        <label style={S.btnSolid}>{busy ? 'uploading…' : '+ Upload image'}
-          <input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => add('image', e.target.files[0])} /></label>
-        <label style={S.btn}>{busy ? 'uploading…' : '+ Upload video'}
-          <input type="file" accept="video/*" style={{ display: 'none' }} onChange={(e) => add('video', e.target.files[0])} /></label>
+    <div style={{ marginBottom: 32 }}>
+      <div style={{ ...S.row, marginBottom: 12, borderBottom: `1px solid ${C.line}`, paddingBottom: 8 }}>
+        <div style={{ color: C.red, letterSpacing: '0.15em', fontSize: 13 }}>{title} <span style={{ color: C.dim }}>({order.length})</span></div>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <span style={{ color: C.dim, fontSize: 11 }}>{saving ? 'saving order…' : 'newest first · drag ⣿ to reorder'}</span>
+          <label style={kind === 'image' ? S.btnSolid : S.btn}>{busy ? 'uploading…' : kind === 'image' ? '+ Upload photo' : '+ Upload video'}
+            <input type="file" accept={kind === 'image' ? 'image/*' : 'video/*'} style={{ display: 'none' }}
+              onChange={(e) => { add(e.target.files[0]); e.target.value = ''; }} /></label>
+        </div>
       </div>
+      {order.length === 0 && <div style={{ color: C.dim, fontSize: 12 }}>Nothing here yet.</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(140px,1fr))', gap: 12 }}>
-        {(data.gallery || []).map((g) => (
-          <div key={g.id} style={{ border: `1px solid ${C.line}`, padding: 8 }}>
-            {g.kind === 'image'
-              ? <img src={g.src_path} alt="" style={{ width: '100%', height: 100, objectFit: 'cover' }} />
-              : <video src={g.src_path} style={{ width: '100%', height: 100, objectFit: 'cover' }} />}
-            <div style={{ fontSize: 11, color: C.dim, margin: '6px 0', wordBreak: 'break-all' }}>{g.kind} · {g.label}</div>
-            <button style={{ ...S.btnGhost, width: '100%' }} onClick={() => del(g.id)}>delete</button>
+        {order.map((g, i) => (
+          <div
+            key={g.id}
+            draggable
+            onDragStart={() => setDragId(g.id)}
+            onDragEnd={() => setDragId(null)}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={() => onDrop(g.id)}
+            style={{ border: `1px solid ${dragId && dragId !== g.id ? C.red : C.line}`, padding: 8, opacity: dragId === g.id ? 0.4 : 1, minWidth: 0 }}>
+            {kind === 'image'
+              ? <img src={g.src_path} alt="" draggable={false} style={{ width: '100%', height: 100, objectFit: 'cover', display: 'block' }} />
+              : <video src={g.src_path} preload="metadata" style={{ width: '100%', height: 100, objectFit: 'cover', display: 'block' }} />}
+            <div style={{ fontSize: 11, color: C.dim, margin: '6px 0', wordBreak: 'break-all' }}>{i + 1}. {g.label}</div>
+            <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+              <span style={{ ...S.handle, cursor: 'grab' }} title="Drag to reorder">⣿</span>
+              <button style={arrow} onClick={() => move(i, i - 1)} disabled={i === 0} title="Move up">▲</button>
+              <button style={arrow} onClick={() => move(i, i + 1)} disabled={i === order.length - 1} title="Move down">▼</button>
+              <button style={{ ...S.btnGhost, flex: 1, padding: '2px 6px' }} onClick={() => del(g.id)}>delete</button>
+            </div>
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+function GalleryTab({ pw, data, reload, toast }) {
+  const all = data.gallery || [];
+  const byOrder = (x, y) => (Number(x.sort_order) || 0) - (Number(y.sort_order) || 0);
+  const images = all.filter((g) => g.kind !== 'video').sort(byOrder);
+  const videos = all.filter((g) => g.kind === 'video').sort(byOrder);
+  return (
+    <div>
+      <GallerySection pw={pw} kind="image" title="PHOTOS" items={images} reload={reload} toast={toast} />
+      <GallerySection pw={pw} kind="video" title="VIDEOS" items={videos} reload={reload} toast={toast} />
     </div>
   );
 }
@@ -717,10 +877,16 @@ function BarList({ title, rows, label, value, sub, empty = 'No data yet.' }) {
   );
 }
 
+const MEDIA_TAB_LABELS = { images: 'Photos', videos: 'Videos' };
+
 function eventText(e) {
   const song = e.track_title ? `${e.track_title}${e.album_title ? ' — ' + e.album_title : ''}` : (e.album_title || '');
   if (e.type === 'play') return ['▶ played', song];
   if (e.type === 'download') return [e.redownload ? '↻ re-downloaded' : '↓ downloaded', song];
+  if (e.type === 'desc_open') return ['☰ read description', e.album_title || '—'];
+  if (e.type === 'media_open') return ['▦ opened media', 'from ' + (SECTION_LABELS[e.section] || e.section || '—')];
+  if (e.type === 'media_tab') return ['▦ media tab', MEDIA_TAB_LABELS[e.section] || e.section || '—'];
+  if (e.type === 'media_item') return ['▦ viewed', `${e.track_title || '—'}${e.section ? ' (' + (MEDIA_TAB_LABELS[e.section] || e.section) + ')' : ''}`];
   if (e.album_title) return ['◉ opened', e.album_title];
   return ['◉ visited', SECTION_LABELS[e.section] || e.section || '—'];
 }
@@ -839,6 +1005,36 @@ function AnalyticsTab({ pw }) {
             <BarList title="RELEASES OPENED" rows={data.releases_opened || []}
               label={(r) => r.k || '—'} value={(r) => r.n} sub={(r) => `(${fmtNum(r.u)} people)`} />
           </div>
+
+          {/* Media-Panel (Taschen-Knopf) und Description — aus migration_05. */}
+          {data.extra_error ? (
+            <div style={{ ...S.card, borderStyle: 'dashed', color: C.dim, fontSize: 11, lineHeight: 1.7 }}>
+              Media and description stats need <span style={{ color: C.white }}>supabase/migration_05.sql</span> —
+              run it once in Supabase → SQL Editor.<br />({data.extra_error})
+            </div>
+          ) : data.extra && (
+            <>
+              <div style={grid}>
+                <BarList title="DESCRIPTION OPENED" rows={data.extra.desc_opened || []}
+                  label={(r) => r.k || '—'} value={(r) => r.n} sub={(r) => `(${fmtNum(r.u)} people)`} />
+                <BarList title="CARGO — MEDIA"
+                  rows={[
+                    { k: 'Panel opened', n: data.extra.media_opens || 0, u: data.extra.media_openers || 0 },
+                    ...(data.extra.media_tabs || []).map((r) => ({ ...r, k: (MEDIA_TAB_LABELS[r.k] || r.k) + ' tab' })),
+                  ].filter((r) => r.n > 0)}
+                  label={(r) => r.k} value={(r) => r.n} sub={(r) => `(${fmtNum(r.u)} people)`}
+                  empty="Nobody opened the media panel yet." />
+              </div>
+              <div style={grid}>
+                <BarList title="MEDIA — MOST VIEWED" rows={data.extra.media_items || []}
+                  label={(r) => `${r.k}${r.tab ? ' · ' + (MEDIA_TAB_LABELS[r.tab] || r.tab) : ''}`}
+                  value={(r) => r.n} sub={(r) => `(${fmtNum(r.u)} people)`}
+                  empty="Nothing opened in full view yet." />
+                <BarList title="MEDIA OPENED FROM" rows={data.extra.media_from || []}
+                  label={(r) => SECTION_LABELS[r.k] || r.k} value={(r) => r.n} sub={(r) => `(${fmtNum(r.u)} people)`} />
+              </div>
+            </>
+          )}
 
           <div style={grid}>
             <BarList title="SECTIONS" rows={data.sections || []}

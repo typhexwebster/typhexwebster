@@ -1,5 +1,6 @@
 // Vercel Serverless Function — nimmt Ereignisse der Webseite entgegen
-// (Seitenaufruf, Abspielen, Download) und schreibt sie in Supabase.
+// (Seitenaufruf, Abspielen, Download, Media-Panel, Description) und
+// schreibt sie in Supabase.
 //
 // Datenschutz: Die IP-Adresse wird nie gespeichert. Aus IP + Browser +
 // heutigem Datum + einem geheimen Salz entsteht ein kurzer Prüfwert.
@@ -15,7 +16,8 @@ const SALT = process.env.ANALYTICS_SALT || SUPABASE_SECRET || 'cargo';
 // Vorschau-Roboter von Messengern, Suchmaschinen usw. zählen nicht.
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|quora|whatsapp|telegram|discord|skype|slack|headless|lighthouse|pingdom|monitor|curl|wget|python|go-http|node-fetch|axios|vercel/i;
 
-const TYPES = ['view', 'play', 'download'];
+// media_open / media_tab / media_item / desc_open brauchen migration_05.sql.
+const TYPES = ['view', 'play', 'download', 'media_open', 'media_tab', 'media_item', 'desc_open'];
 const DEVICES = ['mobile', 'tablet', 'desktop'];
 
 let client = null;

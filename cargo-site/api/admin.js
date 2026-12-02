@@ -36,7 +36,7 @@ export default async function handler(req, res) {
           supabase.from('tracks')
             .select('id,album_id,track_no,title,artist,duration,audio_path')
             .order('album_id').order('track_no', { ascending: true }),
-          supabase.from('gallery_items').select('*').order('sort_order', { ascending: true }),
+          supabase.from('gallery_items').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
           supabase.from('site_content').select('*'),
           supabase.from('tracks').select('id').not('eq_data', 'is', null),
           supabase.from('library_resets').select('album_id,reset_at'),
@@ -84,7 +84,15 @@ export default async function handler(req, res) {
             (error.hint ? ' — ' + error.hint : '') +
             (error.code ? ' [' + error.code + ']' : ''));
         }
-        return res.json(data);
+        // Media-Panel und Description (migration_05). Fehlt die Funktion
+        // noch, bleibt der Rest des Dashboards trotzdem benutzbar.
+        const extra = await supabase.rpc('analytics_extra', {
+          p_since: since || new Date(Date.now() - 7 * 864e5).toISOString(),
+        });
+        const out = { ...(data || {}) };
+        if (extra.error) out.extra_error = extra.error.message || String(extra.error);
+        else out.extra = extra.data || {};
+        return res.json(out);
       }
 
       case 'saveAlbum': {
@@ -136,6 +144,18 @@ export default async function handler(req, res) {
         const { id } = req.body;
         const { error } = await supabase.from('tracks').delete().eq('id', id);
         if (error) throw error;
+        return res.json({ ok: true });
+      }
+
+      // Reihenfolge eines Galerie-Bereichs (Fotos oder Videos) speichern.
+      case 'reorderGallery': {
+        const { order } = req.body; // [{ id, sort_order }, ...]
+        if (!Array.isArray(order)) return res.status(400).json({ error: 'order fehlt' });
+        for (const it of order) {
+          const { error } = await supabase.from('gallery_items')
+            .update({ sort_order: Number(it.sort_order) || 0 }).eq('id', it.id);
+          if (error) throw error;
+        }
         return res.json({ ok: true });
       }
 
