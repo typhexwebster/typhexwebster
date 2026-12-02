@@ -795,15 +795,40 @@ const LandingPage = ({ onEnter, scanlines = true, glow = true, tweaks = {} }) =>
 };
 
 // ─── HUB PAGE ───────────────────────────────────────────────────────
+// Nach ENTER liegt der Finger bzw. die Maus genau dort, wo jetzt LIBRARY
+// erscheint — LIBRARY sah darum sofort angewählt (orange gefüllt) aus.
+// Deshalb:
+//  • Hover-Füllung im Menü erst, wenn die Maus sich nach dem Erscheinen
+//    wirklich bewegt hat (mehr als 4 px). Auf Touch gibt es sie gar nicht
+//    (siehe CSS, @media (hover: none)).
+//  • Die ersten 0,5 s nimmt das Menü keinen Klick an — gegen einen
+//    doppelten Tipp auf ENTER, der sonst LIBRARY öffnen würde.
+const HUB_CLICK_LOCK_MS = 500;
 const HubPage = ({ onNavigate, tweaks }) => {
   const items = ['MUSIC', 'LIBRARY', 'CARGO', 'STORE', 'CONTACT'];
+  const [hoverOn, setHoverOn] = useState(false);
+  const lockedRef = useRef(true);
+  useEffect(() => {
+    const t = setTimeout(() => { lockedRef.current = false; }, HUB_CLICK_LOCK_MS);
+    let start = null;
+    const onMove = (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      if (!start) { start = { x: e.clientX, y: e.clientY }; return; }
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) {
+        setHoverOn(true);
+        window.removeEventListener('pointermove', onMove);
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    return () => { clearTimeout(t); window.removeEventListener('pointermove', onMove); };
+  }, []);
   return (
-    <div style={{
+    <div className={`page-enter hub-menu${hoverOn ? '' : ' hub-hover-wait'}`} style={{
       display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'center',
       minHeight: 'calc(100dvh - 72px)',
       gap: tweaks.navGap, padding: '60px 24px', marginTop: tweaks.navVerticalOffset
-    }} className="page-enter">
+    }}>
           {items.map((item, i) =>
       <button
         key={item}
@@ -817,7 +842,7 @@ const HubPage = ({ onNavigate, tweaks }) => {
           paddingBottom: tweaks.navBoxPadding * tweaks.navScale,
           borderRadius: 100
         }}
-        onClick={() => onNavigate(item.toLowerCase())}>
+        onClick={() => { if (!lockedRef.current) onNavigate(item.toLowerCase()); }}>
         
               {item}
             </button>

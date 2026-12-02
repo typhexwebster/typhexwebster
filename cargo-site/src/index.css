@@ -389,6 +389,18 @@
       background: var(--red);
       color: #000;
     }
+    /* Menü nach ENTER: Hover erst, wenn die Maus sich bewegt hat (HubPage). */
+    .hub-hover-wait .nav-item:hover {
+      background: transparent;
+      color: var(--red);
+    }
+    /* Touch: Hover bleibt nach dem Tippen kleben — dort gar keine Füllung. */
+    @media (hover: none) {
+      .nav-item:hover {
+        background: transparent;
+        color: var(--red);
+      }
+    }
 
     /* MAIN CONTENT */
     .main-page {
@@ -555,6 +567,17 @@
     .album-availability a {
       color: var(--red);
       text-decoration: underline;
+    }
+
+    /* Alle Unterstreichungen: feste 1 px statt der Strichstärke der
+       Schrift (die auf Handys dick und klebend wirkte) und 3 px Luft unter
+       der Grundlinie, damit die Linie nicht durch die Unterlängen läuft. */
+    .album-availability a,
+    .detail-desc-toggle,
+    .tut-link,
+    .thanks-link {
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
     }
 
     .carousel-dots {
