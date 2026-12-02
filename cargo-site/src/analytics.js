@@ -93,3 +93,10 @@ export function trackDescOpen(album) {
   if (!album) return;
   send({ t: 'desc_open', a: album.id, at: album.title });
 }
+
+// Fenster „listen somewhere else" eines Releases geöffnet.
+// section = 'music' oder 'library'.
+export function trackTutorialOpen(album, section) {
+  if (!album) return;
+  send({ t: 'tut_open', s: section, a: album.id, at: album.title });
+}

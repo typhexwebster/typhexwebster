@@ -675,6 +675,54 @@
       padding: 0;
     }
 
+    /* „listen somewhere else" — sieht aus wie description (gleiche
+       Klasse), steht aber in einer eigenen Zeile darunter. Abstand zur
+       Zeile darüber = Abstand Interpret → description, gemessen von der
+       Grundlinie bis zur Oberkante der Buchstaben: je 14 px. In der LIBRARY
+       (ohne description) stimmt das mit den 10 px von .detail-desc-toggle
+       von selbst; unter description braucht es 9 px, weil dort die
+       Zeilenbox einen Pixel höher ausfällt (im Browser nachgemessen). */
+    .detail-desc-toggle + .detail-tut-row .detail-tut-toggle { margin-top: 9px; }
+
+    /* ── Fenster „listen somewhere else" ──
+       Rahmen, Animation und Schliessen kommen von .desc-modal. Titel
+       zentriert, alles andere linksbündig. */
+    .desc-modal-title.tut-title {   /* doppelte Klasse: .desc-modal-title steht weiter unten */
+      text-transform: none;   /* klein geschrieben, SPOTIFY / APPLE MUSIC stehen schon gross im Text */
+      line-height: 1.9;
+    }
+    .tut-section {
+      text-align: left;
+      padding: 28px 0;
+    }
+    .tut-section + .tut-section { border-top: 1px solid #1a1a1a; }
+    .tut-section:last-child { padding-bottom: 0; }
+    .tut-logo {
+      display: block;
+      height: 28px;
+      width: auto;
+      color: var(--red);
+      margin-bottom: 16px;
+    }
+    .tut-head {
+      font-family: var(--mono);
+      font-size: 13px;
+      letter-spacing: 0.15em;
+      color: var(--white);
+    }
+    .tut-link {
+      display: inline-block;
+      margin-top: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: var(--red);
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    /* Noch kein Video hinterlegt: gleicher Look, aber ohne Wirkung. */
+    .tut-link.is-inactive { cursor: default; }
+
     .detail-desc-text {
       font-family: var(--mono);
       font-size: 12px;

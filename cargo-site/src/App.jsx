@@ -12,6 +12,14 @@ import * as eqData from './eqData.js';
 import * as downloads from './downloads.js';
 import * as analytics from './analytics.js';
 import { RichText } from './richText.jsx';
+import { SpotifyLogo, AppleMusicLogo } from './streamLogos.jsx';
+
+// ─── „listen somewhere else": Tutorial-Videos ───────────────────────
+// Solange hier null steht, sind „For iPhone & Android" / „For Mac" nur
+// Text im Link-Stil ohne Funktion. Sobald die Videos da sind, kommt hier
+// die Adresse hinein — dann wird der Text klickbar (Abspielen auf der
+// Seite folgt mit den Videos).
+const TUTORIAL_VIDEOS = { spotify: null, appleMusic: null };
 import * as beatMotion from './beatMotion.js';
 import { siteText } from './siteTexts.js';
 import * as imageLoader from './imageLoader.js';
@@ -1403,6 +1411,30 @@ const AlbumDetail = ({ album, onBack, onPlay, currentTrack, isPlaying, playerOpe
     analytics.trackDescOpen(album);
   };
 
+  // Fenster „listen somewhere else" — verhält sich wie description:
+  // wächst aus dem Knopf, schrumpft beim Schliessen dorthin zurück.
+  const [tutOpen, setTutOpen] = useState(false);
+  const [tutClosing, setTutClosing] = useState(false);
+  const [tutOrigin, setTutOrigin] = useState({ tx: '0px', ty: '0px' });
+  const openTut = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setTutOrigin({
+      tx: `${rect.left + rect.width / 2 - window.innerWidth / 2}px`,
+      ty: `${rect.top + rect.height / 2 - window.innerHeight / 2}px`
+    });
+    setTutClosing(false);
+    setTutOpen(true);
+    analytics.trackTutorialOpen(album, isLibrary ? 'library' : 'music');
+  };
+  const closeTut = () => {
+    if (tutClosing) return;
+    setTutClosing(true);
+    setTimeout(() => {
+      setTutOpen(false);
+      setTutClosing(false);
+    }, 320);
+  };
+
   const closeDesc = () => {
     if (descClosing) return;
     setDescClosing(true);
@@ -1635,6 +1667,14 @@ const AlbumDetail = ({ album, onBack, onPlay, currentTrack, isPlaying, playerOpe
                 description
               </button>
           }
+              {/* Eigene Zeile unter description. In der LIBRARY gibt es kein
+                  description — dort steht der Knopf direkt unter dem
+                  Interpreten, im selben Abstand. */}
+              <div className="detail-tut-row">
+                <button className="detail-desc-toggle detail-tut-toggle" onClick={openTut}>
+                  listen somewhere else
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1757,6 +1797,40 @@ const AlbumDetail = ({ album, onBack, onPlay, currentTrack, isPlaying, playerOpe
                   <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></svg>
                 </button>
                 <div className="desc-modal-text"><RichText text={album.description} /></div>
+              </div>
+            </div>,
+        document.body
+      )}
+
+          {tutOpen && ReactDOM.createPortal(
+        <div
+          className={`desc-modal-overlay${tutClosing ? ' closing' : ''}`}
+          onClick={closeTut}>
+              <div
+            className="desc-modal tut-modal"
+            onClick={(e) => e.stopPropagation()}
+            style={{ '--tx': tutOrigin.tx, '--ty': tutOrigin.ty }}>
+                <button className="desc-modal-close" onClick={closeTut} aria-label="Close">
+                  <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></svg>
+                </button>
+                <div className="desc-modal-title tut-title">
+                  {/* geschütztes Leerzeichen: APPLE MUSIC bricht nie auseinander */}
+                  {'how to add downloaded files to SPOTIFY or APPLE\u00a0MUSIC'}
+                </div>
+                {[
+              { k: 'spotify', Logo: SpotifyLogo, head: 'add your music to SPOTIFY', link: 'For iPhone & Android' },
+              { k: 'appleMusic', Logo: AppleMusicLogo, head: 'add your music to APPLE\u00a0MUSIC', link: 'For Mac' }].
+            map(({ k, Logo, head, link }) =>
+            <div key={k} className="tut-section">
+                    <Logo className="tut-logo" />
+                    <div className="tut-head">{head}</div>
+                    {/* Noch ohne Video: sieht aus wie ein Link, tut aber
+                        nichts (siehe TUTORIAL_VIDEOS oben). */}
+                    {TUTORIAL_VIDEOS[k] ?
+              <a className="tut-link" href={TUTORIAL_VIDEOS[k]} target="_blank" rel="noopener noreferrer">{link}</a> :
+              <span className="tut-link is-inactive">{link}</span>}
+                  </div>
+            )}
               </div>
             </div>,
         document.body

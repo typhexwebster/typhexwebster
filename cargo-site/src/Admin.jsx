@@ -884,6 +884,7 @@ function eventText(e) {
   if (e.type === 'play') return ['▶ played', song];
   if (e.type === 'download') return [e.redownload ? '↻ re-downloaded' : '↓ downloaded', song];
   if (e.type === 'desc_open') return ['☰ read description', e.album_title || '—'];
+  if (e.type === 'tut_open') return ['♫ listen somewhere else', `${e.album_title || '—'}${e.section ? ' (' + (SECTION_LABELS[e.section] || e.section) + ')' : ''}`];
   if (e.type === 'media_open') return ['▦ opened media', 'from ' + (SECTION_LABELS[e.section] || e.section || '—')];
   if (e.type === 'media_tab') return ['▦ media tab', MEDIA_TAB_LABELS[e.section] || e.section || '—'];
   if (e.type === 'media_item') return ['▦ viewed', `${e.track_title || '—'}${e.section ? ' (' + (MEDIA_TAB_LABELS[e.section] || e.section) + ')' : ''}`];
@@ -1017,6 +1018,11 @@ function AnalyticsTab({ pw }) {
               <div style={grid}>
                 <BarList title="DESCRIPTION OPENED" rows={data.extra.desc_opened || []}
                   label={(r) => r.k || '—'} value={(r) => r.n} sub={(r) => `(${fmtNum(r.u)} people)`} />
+                <BarList title="LISTEN SOMEWHERE ELSE OPENED" rows={data.extra.tut_opened || []}
+                  label={(r) => r.k || '—'} value={(r) => r.n} sub={(r) => `(${fmtNum(r.u)} people)`}
+                  empty={data.extra.tut_opened ? 'Nobody opened it yet.' : 'Needs supabase/migration_06.sql.'} />
+              </div>
+              <div style={grid}>
                 <BarList title="CARGO — MEDIA"
                   rows={[
                     { k: 'Panel opened', n: data.extra.media_opens || 0, u: data.extra.media_openers || 0 },
@@ -1030,6 +1036,8 @@ function AnalyticsTab({ pw }) {
                   label={(r) => `${r.k}${r.tab ? ' · ' + (MEDIA_TAB_LABELS[r.tab] || r.tab) : ''}`}
                   value={(r) => r.n} sub={(r) => `(${fmtNum(r.u)} people)`}
                   empty="Nothing opened in full view yet." />
+              </div>
+              <div style={grid}>
                 <BarList title="MEDIA OPENED FROM" rows={data.extra.media_from || []}
                   label={(r) => SECTION_LABELS[r.k] || r.k} value={(r) => r.n} sub={(r) => `(${fmtNum(r.u)} people)`} />
               </div>
