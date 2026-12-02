@@ -1813,9 +1813,16 @@ const AlbumDetail = ({ album, onBack, onPlay, currentTrack, isPlaying, playerOpe
                 <button className="desc-modal-close" onClick={closeTut} aria-label="Close">
                   <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></svg>
                 </button>
+                {/* Titel als Grafik aus Wans PSD (HOW-TO-AD-TUTORIALS-TITEL_3):
+                    die 4 Smartobjekte per Skript in ein transparentes WebP
+                    gesetzt, Anordnung wie im Dokument. Der Text steht im alt. */}
                 <div className="desc-modal-title tut-title">
-                  {/* geschütztes Leerzeichen: APPLE MUSIC bricht nie auseinander */}
-                  {'how to add downloaded files to SPOTIFY or APPLE\u00a0MUSIC'}
+                  <img
+                src="/uploads/tutorial-title.webp"
+                alt="how to add downloaded files to SPOTIFY or APPLE MUSIC"
+                width={992}
+                height={190}
+                draggable={false} />
                 </div>
                 {[
               { k: 'spotify', Logo: SpotifyLogo, head: 'add your music to SPOTIFY', link: 'For iPhone & Android' },

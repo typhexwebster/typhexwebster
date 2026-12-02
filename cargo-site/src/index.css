@@ -687,9 +687,16 @@
     /* ── Fenster „listen somewhere else" ──
        Rahmen, Animation und Schliessen kommen von .desc-modal. Titel
        zentriert, alles andere linksbündig. */
-    .desc-modal-title.tut-title {   /* doppelte Klasse: .desc-modal-title steht weiter unten */
-      text-transform: none;   /* klein geschrieben, SPOTIFY / APPLE MUSIC stehen schon gross im Text */
-      line-height: 1.9;
+    /* Titel = Grafik (public/uploads/tutorial-title.webp, 992 × 190, aus
+       dem PSD). Volle Breite der Textspalte; der Abstand nach unten bleibt
+       die 24 px von .desc-modal-title. */
+    .desc-modal-title.tut-title { line-height: 0; }
+    .tut-title img {
+      display: block;
+      width: 100%;
+      height: auto;
+      -webkit-user-drag: none;
+      user-select: none;
     }
     .tut-section {
       text-align: left;
